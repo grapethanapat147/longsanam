@@ -466,7 +466,7 @@ export const t = {
     demoAccounts: 'บัญชีสำหรับทดลองใช้',
   },
   session: {
-    slotsLeft: 'เหลืออีก',
+    slotsLeft: 'ขาดอีก',
     paidCount: 'ชำระแล้ว',
     minimum: 'ขั้นต่ำ',
     target: 'เป้าหมาย',

@@ -3,6 +3,7 @@ import { CalendarDays, MapPin, Users } from 'lucide-react';
 import { Card, Chip, Progress } from '@/components/ui/primitives';
 import { SessionStatusChip } from '@/components/status';
 import { formatDate, formatThb, formatTimeRange } from '@/lib/format';
+import { relativeDayWord } from '@/lib/domain/discover-time';
 import { t } from '@/i18n';
 import type { SessionCard as SessionCardData, SessionCounts } from '@/lib/queries';
 
@@ -20,6 +21,7 @@ export function SessionCardLink({
   const pending = counts?.pending ?? 0;
   const slotsLeft = counts?.slotsLeft ?? 0;
   const isFull = slotsLeft === 0;
+  const startsAt = relativeDayWord(session.starts_at, new Date()) ?? formatDate(session.starts_at);
 
   return (
     <Card
@@ -27,41 +29,35 @@ export function SessionCardLink({
       style={{ '--i': index } as React.CSSProperties}
     >
       <Link href={`/s/${session.public_code}`} className="focus-ring block rounded-card px-5 py-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-ink-500">
-              <span aria-hidden>{session.sports?.emoji ?? '🏅'}</span>
-              {session.sports?.name_th ?? 'กีฬา'}
-            </p>
-            {/* Two lines before truncating: the title is what people scan, and
-                Thai runs long. */}
-            <h3 className="mt-1 line-clamp-2 font-display text-[1.0625rem] font-semibold leading-snug text-ink-900 group-hover:text-brand-700">
-              {session.title}
-            </h3>
-          </div>
+        {/* เวลามาก่อนชื่อนัด — คนเปิดหน้านี้เพราะ "ว่างช่วงนี้" (LSN-0052) */}
+        {/* wrap ไม่ใช่ truncate: เวลาคือข้อมูลหลัก ตัดทิ้งไม่ได้ และ nowrap ดันการ์ดล้นจอ 375px */}
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+          <p className="flex items-center gap-1.5 font-display text-base font-semibold text-ink-900">
+            <CalendarDays aria-hidden className="size-4 shrink-0 text-brand-600" />
+            <span>
+              {startsAt} · {formatTimeRange(session.starts_at, session.ends_at)}
+            </span>
+          </p>
           <SessionStatusChip status={session.status} />
         </div>
 
-        {/* Line icons rather than emoji: emoji render at a different weight and
-            colour on every platform, which fights the type. */}
-        <dl className="mt-3 space-y-1.5 text-sm text-ink-600">
-          <div className="flex items-center gap-2">
-            <dt className="sr-only">วันเวลา</dt>
-            <CalendarDays aria-hidden className="size-4 shrink-0 text-ink-400" />
-            <dd className="truncate">
-              {formatDate(session.starts_at)} ·{' '}
-              {formatTimeRange(session.starts_at, session.ends_at)}
-            </dd>
-          </div>
-          <div className="flex items-center gap-2">
-            <dt className="sr-only">สถานที่</dt>
-            <MapPin aria-hidden className="size-4 shrink-0 text-ink-400" />
-            <dd className="truncate">
-              {session.area_text}
-              {session.district ? ` · ${session.district}` : ''}
-            </dd>
-          </div>
-        </dl>
+        <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-ink-500">
+          <span aria-hidden>{session.sports?.emoji ?? '🏅'}</span>
+          {session.sports?.name_th ?? 'กีฬา'}
+        </p>
+        {/* Two lines before truncating: Thai runs long. */}
+        <h3 className="mt-0.5 line-clamp-2 text-[0.9375rem] font-medium leading-snug text-ink-700 group-hover:text-brand-700">
+          {session.title}
+        </h3>
+
+        <p className="mt-1.5 flex items-center gap-2 text-sm text-ink-600">
+          <span className="sr-only">สถานที่</span>
+          <MapPin aria-hidden className="size-4 shrink-0 text-ink-400" />
+          <span className="truncate">
+            {session.area_text}
+            {session.district ? ` · ${session.district}` : ''}
+          </span>
+        </p>
 
         <div className="mt-4">
           <Progress
@@ -71,29 +67,41 @@ export function SessionCardLink({
           />
         </div>
 
-        <div className="mt-3.5 flex flex-wrap items-center gap-2">
-          {/* Price is the number people compare, so it is set as a figure,
-              not buried inside a chip. */}
-          <span className="font-display text-base font-semibold tabular-nums text-ink-900">
-            {formatThb(session.budget_per_person_thb)}
-            <span className="ml-1 text-xs font-medium text-ink-500">{t.common.perPerson}</span>
-          </span>
-          <span aria-hidden className="mx-0.5 h-4 w-px bg-[var(--hairline)]" />
+        <div className="mt-3.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+          {/* "ขาดอีกกี่คน" คือคำถามเดียวที่คนเปิดการ์ดมาหา จึงเป็นตัวเลขใหญ่ที่สุด */}
           {isFull ? (
             <Chip tone="warning" dot>
               {t.session.full}
             </Chip>
           ) : (
-            <Chip tone="neutral">
-              <Users aria-hidden className="size-3" />
-              {t.session.slotsLeft} {slotsLeft}
-            </Chip>
+            <p className="flex items-baseline gap-1 text-sm font-medium text-ink-600">
+              <Users aria-hidden className="size-4 self-center text-brand-600" />
+              {t.session.slotsLeft}
+              <span className="font-display text-2xl font-bold tabular-nums text-brand-700">
+                {slotsLeft}
+              </span>
+              คน
+            </p>
           )}
-          {counts && counts.waitlisted > 0 ? (
-            <Chip tone="info">
-              {t.session.waitlist} {counts.waitlisted}
-            </Chip>
-          ) : null}
+          <div className="flex items-center gap-2">
+            {counts && counts.waitlisted > 0 ? (
+              <Chip tone="info">
+                {t.session.waitlist} {counts.waitlisted}
+              </Chip>
+            ) : null}
+            <span className="font-display text-base font-semibold tabular-nums text-ink-900">
+              {session.budget_per_person_thb === 0 ? (
+                'ฟรี'
+              ) : (
+                <>
+                  {formatThb(session.budget_per_person_thb)}
+                  <span className="ml-1 text-xs font-medium text-ink-500">
+                    {t.common.perPerson}
+                  </span>
+                </>
+              )}
+            </span>
+          </div>
         </div>
       </Link>
     </Card>
