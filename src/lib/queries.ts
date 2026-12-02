@@ -100,6 +100,8 @@ export async function loadSessionCounts(sessionIds: string[]): Promise<Map<strin
 export type DiscoverFilters = {
   sport?: string;
   from?: string;
+  /** exclusive upper bound on `starts_at` */
+  to?: string;
 };
 
 export async function loadDiscoverSessions(filters: DiscoverFilters = {}) {
@@ -112,6 +114,8 @@ export async function loadDiscoverSessions(filters: DiscoverFilters = {}) {
     .gte('starts_at', filters.from ?? new Date().toISOString())
     .order('starts_at', { ascending: true })
     .limit(50);
+
+  if (filters.to) query = query.lt('starts_at', filters.to);
 
   if (filters.sport) {
     const { data: sport } = await supabase
